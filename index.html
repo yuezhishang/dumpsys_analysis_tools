@@ -1218,7 +1218,7 @@ select.btn{
         window: { min: 9, note: "Android 9 起 WindowState/mDrawState 格式稳定" },
         viewtop: { min: 9, note: "dumpsys activity top 各版本 View 树格式稳定（class{hash 9+8 位标志位 bounds}）；指定包名/类名时用 dumpsys activity <component>，后者可能含多个 View Hierarchy 段（一个 Activity 一段）" },
         surfaceflinger: { min: 9, note: "HWC 预览 A9+；层级树 A14+" },
-        input: { min: 12, note: "Android 12+ 起 Input Dispatcher State 格式稳定（FocusedWindows/FocusedApplications/Connections/InboundQueue 等）；A9–A11 字段命名不同、暂未适配" },
+        input: { min: 12, note: "Android 12+ 起 Input Dispatcher State 格式稳定（FocusedWindows/FocusedApplications/Connections/InboundQueue/CommandQueue 等）；A9–A11 字段命名不同、暂未适配；注意小米 MIUI 以 ReplacedKeys 替代 CommandQueue（格式自适应已兼容）" },
         display: { min: 9, note: "dumpsys window displays 各版本字段相近（分辨率/DPI/旋转/状态栏导航栏/挖孔屏/圆角）；当前以 A14 单屏真实样例校准，多屏与灭屏/唤醒场景待真实数据补充" }
       };
       window.VERSION_LIST = [
@@ -1440,7 +1440,7 @@ select.btn{
 /* ========================================================================
    STATE
    ======================================================================== */
-const APP_VERSION = 'v1.58'; // v1.58 input 多设备适配固化 + 示例按钮修复（loadSelectedSample 新增 input 分支 + INPUT_SAMPLES 真实样本：A12 小米 MIUI / A14 LineageOS，解析为格式自适应不再按版本或 OEM 分支）；v1.57 新增 dumpsys input 可视化（OQ/WQ 恒显 + 输入窗口结构化解析与详情面板 + 设备 Affine xScale/yScale）、VSync 面板 UI 重构（①–⑩ 顺排 + 英文(中文) + 去 --vsync 脚注）；v1.56 = R0 判据升级为 state 字段 + 解析 Scheduler 段与 ScreenOff 累计；v1.51 修复状态诊断浮层两问题：①切到其他数据源后浮层残留不隐藏（switchDataSource 清数据后不走 renderTree，改在 updateDataSourceUI 统一同步显隐）；②锚点字段（ResumedActivity/mFocusedApp/mCurrentFocus）超过约 2.5 行被硬截断——max-height 3.6em 在默认行高下裁到字中间，改为悬停 title 看全文 + 点击展开/收起（.ad-av.clamp/.expanded）。v1.50 display 视图新增 deferred / mLayoutNeeded / mTouchExcludeRegion 三字段：核心段陈列 + 「🖐 触摸排除区」叠加图（橙色矩形，排查点不动/点不准）+ 自动体检新增「触摸排除」信息；内置示例已含该字段。v1.49 新增 display 视图「🔧 自动体检」段落（6 大调试场景字段矛盾检测：旋转/方向、挖孔圆角、状态栏导航栏、多屏、灭屏唤醒、wm size/density），并清理 display 视图下误显的 HWC/窗口图层按钮（其他数据源保留）。v1.47 修复聚焦模式只能看第一个 Task：聚焦工具条新增 Task 下拉选择器（列出所有 Task #id / 包名 / Activity，切换即把焦点重置到该 Task 根）+ 当前 Task 标识行。v1.44 把 View Top 从「横向画布树」改为「竖向可折叠大纲」：按 TASK 分段（每个 TASK 一段 View Hierarchy，带 Task id / 包名 / Activity 表头），节点竖向缩进、可展开折叠，ViewGroup 橙色区分；顶部专属工具条提供「类名/资源 id/tag 筛选」+「展开/折叠全部」；隐藏画布工具栏与统计条。v1.43 新增第七种数据源「🌳 View Top」（dumpsys activity top / dumpsys activity <component> 的 View 层级树：按 class{hash 9+8 位标志位 bounds} 缩进建树，覆盖 A9–A16；详情面板新增 VIEW_PROP_DICT 字段注释；输入框新增「目标 Activity」可选栏，留空看前台、填 <包名/类名> 指定某个 Activity；ViewGroup 节点以橙色描边区分）。v1.31 已封版（output/dumpsys-activity-containers-visualizer.v1.31.html）。v1.32 新增第四种数据源「dumpsys window」（窗口图层 + 5 种 mDrawState）。v1.33 新增第五/六数据源「🎯 Activities」(dumpsys activity activities，ATMS 逻辑层) 与「🪟 Window Containers」(dumpsys window containers，WMS 原生入口，与 activity containers 同一棵 WindowContainer 树)，并新增「ℹ️ 视角/排查」对照面板标注每条命令的视角与适用排查场景；桥接抓取同步支持 activities/windowcontainers。v1.36 按排查目的重规划三个数据源：Stack List 改为「任务栈速览面板」（非层级树）；Activities 详情面板顶部新增「排查洞察」；Window Containers 树中把 ActivityRecord 下的窗口 token 标注为「🪟 surface 归属」；并补全所有字段说明字典。v1.37 用真实设备输出（LineageOS 21 / A14）修正 am stack list 解析：容器头识别 `RootTask id=N`；解析 `configuration={...}` 提取权威布局字段；task 按出现顺序归属最近容器头；删除伪造的“未识别到 Stack 头”假根；只按 visible 判定可见/前台；Stack List 改卡片式。v1.38 三项修复：①启动器不再与桥接重复打开浏览器（此前会开出两个 index 标签页）——改为桥接用真实端口打开、启动器仅在桥接退出码非 0 时兜底打开本地降级页；②Stack List 完全画布化——去掉原生滚动条（旧 .stacklist-root 的 overflow:auto 与 panX/panY transform 语义冲突，拖拽像“搬动一个带滚动条的框”），改为拖拽平移 + 滚轮缩放 + 重置布局，与 window 树视图手感一致，并区分「拖拽」与「点击」避免误触 task 卡；③am stack list 按版本差异适配——容器头兼容 `Stack id=N`(A9/A10) 与 `RootTask id=N`(A11+)、字段顺序无关，`configuration` 行可缺（缺失时布局/可见性一律标注“该版本无此字段”，不显示“未知”也不用 bounds 猜），task 行支持仅 `pkg/act` 的早期格式，示例数据按 A9 / A10 / A11–13 / A14+ 四个格式档分版本提供（均为真实设备输出并注明来源）。v1.39 重做 Activities 数据源（按实际排查用途，不照抄 am stack list）：①解析层推翻重写——此前的解析器在真实 `dumpsys activity activities` 上几乎全失效（不认 `* Task{...}` 与 `* Hist  #N:`，锚点 `mResumedActivity:`/`mFocusedApp:` 也命中不上）；现按容器头 `Display #N` / `Stack #N:` / `* TaskRecord{}` / `* Task{}` / `* Hist #N:` 逐类识别，字段取值与顺序无关，并在 `Resumed activities in task display areas` / `ActivityTaskSupervisor state:` 等重复树段处截断（否则节点数翻倍）；②新增「顶部诊断面板」（画布左上浮层，可折叠），按该命令的实际用途分 G1–G6 六组：前台与焦点归属、生命周期状态、绘制与启动、Task 栈结构、Intent 与进程归属、多窗口·转屏·兼容；每条结论可点击定位到树；新增「环境抑制」：熄屏/锁屏/AOD 时将受环境影响的红黄项降级为环境项并注明原因，不把「手机在口袋里」判成 bug；③全版本容错 + 能力降级：逐版源码实证 A9–A16 的容器头 / 任务行 / Hist 双空格 / `taskAffinity` 的 `<uid>:` 前缀差异（A12 起由 `ActivityRecord.computeTaskAffinity()` 加上，A12–A13 的 singleInstance 是 `<uid>-si:`），缺失字段一律跳过不报、不猜；示例数据按 9–10 / 11 / 12 / 13 / 14–16 五个格式档分版本提供并注明来源；④`activities` 数据源最低支持版本从 A10 下降到 **A9**（A9 的 `dumpsys activity activities` 由 AMS 提供，确实存在）；⑤删除 `renderDetails` 里从未生效的「排查洞察」注入（拼接后立即被 `content.innerHTML=''` 清空）。v1.40 用 AOSP 源码逐版复核 Activities 的【缩进台阶】后修 6 处：①A9/A10 独有的「Task 前置块」——`Task id #N` 与 `mBounds=`/`mMinWidth=`/`mMinHeight=`/`mLastNonFullscreenBounds=` 五行都打在 4 空格、与紧随其后的 `* TaskRecord{…}` 同缩进（`ActivityStack.dumpActivitiesLocked()` 内 `final String prefix = "    "`），靠缩进根本区分不了归属；此前这几行会被吸收到上级 Stack 上，把 Task 的 mBounds 显示成 Stack 的 mBounds（事实错误）。现按「语义属于下面那个 Task」先寄存、建节点时按 id 认领；A11 起该前置块已取消（源码实证）。②Stack 头块里有【两行与头同缩进】的随行属性（`isSleeping=` / `mBounds=`，A9–A11 皆然），原先被「属性必须比节点更深」的规则整行丢弃，现单独放行。③诊断标签统一走 tLabel()：tasks[] 同时收 Stack 与 Task 节点，而 Stack 没有 taskId，旧写法会在 A9/A10 的 dump 上打出「Task #undefined 是空任务」—— 把跨版本格式差异伪装成解析失败。④内置 A9/A11 样例按源码重构（此前 Task 行缩进少一级，Task 被当成 Stack 的兄弟，连带 4 条误报）。⑤环境判定修正：pick() 取不到时返回 null，而 envKnown 只判 `!== undefined`，导致 A9–A12 这类【整份 dump 没有屏幕/锁屏字段】的输入也被判成「环境已知」并显示「屏幕已点亮」；现按非空判定。⑥诊断面板新增「字段能力」一行，逐项标注该版本 dump 有哪些字段（state / 绘制统计 / Intent / 进程 / 可见性请求 / 多窗口上报 / letterbox / 环境 / Stack 头 / Task 前置块），缺失项灰显，跨版本对齐时一眼可辨。v1.41 数据源栏【分组化】（用户要求：把同族的 dump 命令合并成一个入口，便于后期扩展）：①原来的 6 个平铺按钮合并为 4 个入口——「📦 Activity」（activity containers + activity activities）、「🗂 Stack List」、「🪟 Window」（window containers + window windows）、「🖥 SurfaceFlinger」，分组按钮点击后弹出子项菜单（菜单项含完整命令、视角说明与「当前」标记），组内某项被选中时按钮高亮并把子项名显示在按钮上；②新增 `DATA_SOURCE_GROUPS` 单一配置（分组 id / 图标 / 名称 / 命令 / 子项 label·cmd·desc·view·paste），数据源条、子项菜单、激活态、输入框占位提示、默认视图、toast 文案、版本下拉过滤全部由它驱动——给 Activity 或 Window 增加新的 dumpsys 子命令时，只需在配置里追加一条 + 在 parseInput() 加一个分支 + 在 VERSION_SUPPORT 加一条，且分组会自动从「单项直切」变为「点击弹菜单」；③「视角/排查」对照表补上此前遗漏的 `dumpsys window windows` 一行，各条命令的「工具中的入口」改为分组路径（如 活动 → Activities），并把已废弃的「详情面板顶部排查洞察」表述更正为 v1.39 起的「画布左上诊断面板 G1–G6」。v1.42 数据源顺序调整：把「🗂 Stack List」从分组栏的第二位挪到末位，四个入口的顺序变为 📦 Activity → 🪟 Window → 🖥 SurfaceFlinger → 🗂 Stack List；「视角/排查」对照表里 `am stack list` 一行同步挪到 `dumpsys SurfaceFlinger` 之后。仅调整排列顺序，功能、解析、交互与快捷键一律未变；并在「视角/排查」对照表新增 activity containers 与 window containers 两者的关系/差异说明（其余行不补充）。 // v1.52 新增第 10 个数据源「VSync」（dumpsys SurfaceFlinger --vsync / A9-13 --dispsync）：段名锚点解析 + 一行多键值扫描器、命令按 Android 版本分派（桥接 COMMAND_MAP 新增 sfvsync / sfdispsync）、1 硬件 vsync 开关横幅 2 app/appSf/sf 三信号 workDuration 与 readyDuration 时间预算 SVG 3 五组字段卡（24 条中文字典，点行展开）4 自动体检 R1-R9（哨兵溢出/关闭态自洽/传递链/预算超周期/fence 堆积/周期未确认/模式切换/多屏分歧）5 旧版 phase 组 6 与 HWC 表图层 Frame Rate 交叉核对；阈值仅由 A14 vsync 关闭态样本标定，开启态与旧版待真实数据补充。 // // v1.56 三项新增（真机A12/SDK31 + 源码核实）：①R0 判据升级为state 字段 —— `app: state=<X> VSyncState={displayId=…, count=…[, synthetic]}` 是「硬件 vsync 是否真在跑」的跨版本主判据（A9~A16 全版本都有；hwVsyncState 只有 A13+ 且仅 --vsync 出口），**synthetic 标记的有无才是硬证据，state 字面值不是**（state=Idle 只表示当前无客户端请求）；依据 EventThread.cpp:523-527/737/766-776。②新增解析 Scheduler: 段（A9~A14 都有，此前从未读；A12/A13 是 `+ Idle timer: off` 列表形态、A14 是 Features/Policy 形态，字段名完全不同，按存在与否分别渲染）+ ScreenOff 与各刷新率累计时长（VSYNC_SCREENOFF_RE / VSYNC_RATE_ACC_RE）。③横幅措辞不再用「已关闭」—— 源码 VsyncSchedule.h:151 初值即 Disallowed，硬件 vsync 只在精确校准时临时打开，未启用是默认常态而非故障；SyntheticVSync 才用红色告警。
+const APP_VERSION = 'v1.59'; // v1.59 在 input 视图新增 CommandQueue（命令队列）展示：解析+渲染+名词解释，格式自适应兼容「本机未输出」（如小米 MIUI 以 ReplacedKeys 替代）；v1.58 input 多设备适配固化 + 示例按钮修复（loadSelectedSample 新增 input 分支 + INPUT_SAMPLES 真实样本：A12 小米 MIUI / A14 LineageOS，解析为格式自适应不再按版本或 OEM 分支）；v1.57 新增 dumpsys input 可视化（OQ/WQ 恒显 + 输入窗口结构化解析与详情面板 + 设备 Affine xScale/yScale）、VSync 面板 UI 重构（①–⑩ 顺排 + 英文(中文) + 去 --vsync 脚注）；v1.56 = R0 判据升级为 state 字段 + 解析 Scheduler 段与 ScreenOff 累计；v1.51 修复状态诊断浮层两问题：①切到其他数据源后浮层残留不隐藏（switchDataSource 清数据后不走 renderTree，改在 updateDataSourceUI 统一同步显隐）；②锚点字段（ResumedActivity/mFocusedApp/mCurrentFocus）超过约 2.5 行被硬截断——max-height 3.6em 在默认行高下裁到字中间，改为悬停 title 看全文 + 点击展开/收起（.ad-av.clamp/.expanded）。v1.50 display 视图新增 deferred / mLayoutNeeded / mTouchExcludeRegion 三字段：核心段陈列 + 「🖐 触摸排除区」叠加图（橙色矩形，排查点不动/点不准）+ 自动体检新增「触摸排除」信息；内置示例已含该字段。v1.49 新增 display 视图「🔧 自动体检」段落（6 大调试场景字段矛盾检测：旋转/方向、挖孔圆角、状态栏导航栏、多屏、灭屏唤醒、wm size/density），并清理 display 视图下误显的 HWC/窗口图层按钮（其他数据源保留）。v1.47 修复聚焦模式只能看第一个 Task：聚焦工具条新增 Task 下拉选择器（列出所有 Task #id / 包名 / Activity，切换即把焦点重置到该 Task 根）+ 当前 Task 标识行。v1.44 把 View Top 从「横向画布树」改为「竖向可折叠大纲」：按 TASK 分段（每个 TASK 一段 View Hierarchy，带 Task id / 包名 / Activity 表头），节点竖向缩进、可展开折叠，ViewGroup 橙色区分；顶部专属工具条提供「类名/资源 id/tag 筛选」+「展开/折叠全部」；隐藏画布工具栏与统计条。v1.43 新增第七种数据源「🌳 View Top」（dumpsys activity top / dumpsys activity <component> 的 View 层级树：按 class{hash 9+8 位标志位 bounds} 缩进建树，覆盖 A9–A16；详情面板新增 VIEW_PROP_DICT 字段注释；输入框新增「目标 Activity」可选栏，留空看前台、填 <包名/类名> 指定某个 Activity；ViewGroup 节点以橙色描边区分）。v1.31 已封版（output/dumpsys-activity-containers-visualizer.v1.31.html）。v1.32 新增第四种数据源「dumpsys window」（窗口图层 + 5 种 mDrawState）。v1.33 新增第五/六数据源「🎯 Activities」(dumpsys activity activities，ATMS 逻辑层) 与「🪟 Window Containers」(dumpsys window containers，WMS 原生入口，与 activity containers 同一棵 WindowContainer 树)，并新增「ℹ️ 视角/排查」对照面板标注每条命令的视角与适用排查场景；桥接抓取同步支持 activities/windowcontainers。v1.36 按排查目的重规划三个数据源：Stack List 改为「任务栈速览面板」（非层级树）；Activities 详情面板顶部新增「排查洞察」；Window Containers 树中把 ActivityRecord 下的窗口 token 标注为「🪟 surface 归属」；并补全所有字段说明字典。v1.37 用真实设备输出（LineageOS 21 / A14）修正 am stack list 解析：容器头识别 `RootTask id=N`；解析 `configuration={...}` 提取权威布局字段；task 按出现顺序归属最近容器头；删除伪造的“未识别到 Stack 头”假根；只按 visible 判定可见/前台；Stack List 改卡片式。v1.38 三项修复：①启动器不再与桥接重复打开浏览器（此前会开出两个 index 标签页）——改为桥接用真实端口打开、启动器仅在桥接退出码非 0 时兜底打开本地降级页；②Stack List 完全画布化——去掉原生滚动条（旧 .stacklist-root 的 overflow:auto 与 panX/panY transform 语义冲突，拖拽像“搬动一个带滚动条的框”），改为拖拽平移 + 滚轮缩放 + 重置布局，与 window 树视图手感一致，并区分「拖拽」与「点击」避免误触 task 卡；③am stack list 按版本差异适配——容器头兼容 `Stack id=N`(A9/A10) 与 `RootTask id=N`(A11+)、字段顺序无关，`configuration` 行可缺（缺失时布局/可见性一律标注“该版本无此字段”，不显示“未知”也不用 bounds 猜），task 行支持仅 `pkg/act` 的早期格式，示例数据按 A9 / A10 / A11–13 / A14+ 四个格式档分版本提供（均为真实设备输出并注明来源）。v1.39 重做 Activities 数据源（按实际排查用途，不照抄 am stack list）：①解析层推翻重写——此前的解析器在真实 `dumpsys activity activities` 上几乎全失效（不认 `* Task{...}` 与 `* Hist  #N:`，锚点 `mResumedActivity:`/`mFocusedApp:` 也命中不上）；现按容器头 `Display #N` / `Stack #N:` / `* TaskRecord{}` / `* Task{}` / `* Hist #N:` 逐类识别，字段取值与顺序无关，并在 `Resumed activities in task display areas` / `ActivityTaskSupervisor state:` 等重复树段处截断（否则节点数翻倍）；②新增「顶部诊断面板」（画布左上浮层，可折叠），按该命令的实际用途分 G1–G6 六组：前台与焦点归属、生命周期状态、绘制与启动、Task 栈结构、Intent 与进程归属、多窗口·转屏·兼容；每条结论可点击定位到树；新增「环境抑制」：熄屏/锁屏/AOD 时将受环境影响的红黄项降级为环境项并注明原因，不把「手机在口袋里」判成 bug；③全版本容错 + 能力降级：逐版源码实证 A9–A16 的容器头 / 任务行 / Hist 双空格 / `taskAffinity` 的 `<uid>:` 前缀差异（A12 起由 `ActivityRecord.computeTaskAffinity()` 加上，A12–A13 的 singleInstance 是 `<uid>-si:`），缺失字段一律跳过不报、不猜；示例数据按 9–10 / 11 / 12 / 13 / 14–16 五个格式档分版本提供并注明来源；④`activities` 数据源最低支持版本从 A10 下降到 **A9**（A9 的 `dumpsys activity activities` 由 AMS 提供，确实存在）；⑤删除 `renderDetails` 里从未生效的「排查洞察」注入（拼接后立即被 `content.innerHTML=''` 清空）。v1.40 用 AOSP 源码逐版复核 Activities 的【缩进台阶】后修 6 处：①A9/A10 独有的「Task 前置块」——`Task id #N` 与 `mBounds=`/`mMinWidth=`/`mMinHeight=`/`mLastNonFullscreenBounds=` 五行都打在 4 空格、与紧随其后的 `* TaskRecord{…}` 同缩进（`ActivityStack.dumpActivitiesLocked()` 内 `final String prefix = "    "`），靠缩进根本区分不了归属；此前这几行会被吸收到上级 Stack 上，把 Task 的 mBounds 显示成 Stack 的 mBounds（事实错误）。现按「语义属于下面那个 Task」先寄存、建节点时按 id 认领；A11 起该前置块已取消（源码实证）。②Stack 头块里有【两行与头同缩进】的随行属性（`isSleeping=` / `mBounds=`，A9–A11 皆然），原先被「属性必须比节点更深」的规则整行丢弃，现单独放行。③诊断标签统一走 tLabel()：tasks[] 同时收 Stack 与 Task 节点，而 Stack 没有 taskId，旧写法会在 A9/A10 的 dump 上打出「Task #undefined 是空任务」—— 把跨版本格式差异伪装成解析失败。④内置 A9/A11 样例按源码重构（此前 Task 行缩进少一级，Task 被当成 Stack 的兄弟，连带 4 条误报）。⑤环境判定修正：pick() 取不到时返回 null，而 envKnown 只判 `!== undefined`，导致 A9–A12 这类【整份 dump 没有屏幕/锁屏字段】的输入也被判成「环境已知」并显示「屏幕已点亮」；现按非空判定。⑥诊断面板新增「字段能力」一行，逐项标注该版本 dump 有哪些字段（state / 绘制统计 / Intent / 进程 / 可见性请求 / 多窗口上报 / letterbox / 环境 / Stack 头 / Task 前置块），缺失项灰显，跨版本对齐时一眼可辨。v1.41 数据源栏【分组化】（用户要求：把同族的 dump 命令合并成一个入口，便于后期扩展）：①原来的 6 个平铺按钮合并为 4 个入口——「📦 Activity」（activity containers + activity activities）、「🗂 Stack List」、「🪟 Window」（window containers + window windows）、「🖥 SurfaceFlinger」，分组按钮点击后弹出子项菜单（菜单项含完整命令、视角说明与「当前」标记），组内某项被选中时按钮高亮并把子项名显示在按钮上；②新增 `DATA_SOURCE_GROUPS` 单一配置（分组 id / 图标 / 名称 / 命令 / 子项 label·cmd·desc·view·paste），数据源条、子项菜单、激活态、输入框占位提示、默认视图、toast 文案、版本下拉过滤全部由它驱动——给 Activity 或 Window 增加新的 dumpsys 子命令时，只需在配置里追加一条 + 在 parseInput() 加一个分支 + 在 VERSION_SUPPORT 加一条，且分组会自动从「单项直切」变为「点击弹菜单」；③「视角/排查」对照表补上此前遗漏的 `dumpsys window windows` 一行，各条命令的「工具中的入口」改为分组路径（如 活动 → Activities），并把已废弃的「详情面板顶部排查洞察」表述更正为 v1.39 起的「画布左上诊断面板 G1–G6」。v1.42 数据源顺序调整：把「🗂 Stack List」从分组栏的第二位挪到末位，四个入口的顺序变为 📦 Activity → 🪟 Window → 🖥 SurfaceFlinger → 🗂 Stack List；「视角/排查」对照表里 `am stack list` 一行同步挪到 `dumpsys SurfaceFlinger` 之后。仅调整排列顺序，功能、解析、交互与快捷键一律未变；并在「视角/排查」对照表新增 activity containers 与 window containers 两者的关系/差异说明（其余行不补充）。 // v1.52 新增第 10 个数据源「VSync」（dumpsys SurfaceFlinger --vsync / A9-13 --dispsync）：段名锚点解析 + 一行多键值扫描器、命令按 Android 版本分派（桥接 COMMAND_MAP 新增 sfvsync / sfdispsync）、1 硬件 vsync 开关横幅 2 app/appSf/sf 三信号 workDuration 与 readyDuration 时间预算 SVG 3 五组字段卡（24 条中文字典，点行展开）4 自动体检 R1-R9（哨兵溢出/关闭态自洽/传递链/预算超周期/fence 堆积/周期未确认/模式切换/多屏分歧）5 旧版 phase 组 6 与 HWC 表图层 Frame Rate 交叉核对；阈值仅由 A14 vsync 关闭态样本标定，开启态与旧版待真实数据补充。 // // v1.56 三项新增（真机A12/SDK31 + 源码核实）：①R0 判据升级为state 字段 —— `app: state=<X> VSyncState={displayId=…, count=…[, synthetic]}` 是「硬件 vsync 是否真在跑」的跨版本主判据（A9~A16 全版本都有；hwVsyncState 只有 A13+ 且仅 --vsync 出口），**synthetic 标记的有无才是硬证据，state 字面值不是**（state=Idle 只表示当前无客户端请求）；依据 EventThread.cpp:523-527/737/766-776。②新增解析 Scheduler: 段（A9~A14 都有，此前从未读；A12/A13 是 `+ Idle timer: off` 列表形态、A14 是 Features/Policy 形态，字段名完全不同，按存在与否分别渲染）+ ScreenOff 与各刷新率累计时长（VSYNC_SCREENOFF_RE / VSYNC_RATE_ACC_RE）。③横幅措辞不再用「已关闭」—— 源码 VsyncSchedule.h:151 初值即 Disallowed，硬件 vsync 只在精确校准时临时打开，未启用是默认常态而非故障；SyntheticVSync 才用红色告警。
 let targetAndroidVersion = '';
 
 // adb 桥接服务端口（由 start-tool.sh / adb-bridge.js 提供，默认 7788；可用 ?adbport= 覆盖）
@@ -1472,7 +1472,7 @@ let sfNodeIndex = new Map(); // SurfaceFlinger 层级树节点索引（SF 数据
 let sfOffscreenForest = [];  // SurfaceFlinger 离屏层级树（SF 数据源「离屏层级」视图用）：A14+ 的 Offscreen Hierarchy 段（与 Layer Hierarchy 同树形语法），A12/13 旧格式无此段则为空
 let sfOffscreenIndex = new Map(); // SurfaceFlinger 离屏层级树节点索引（sf-offscreen 视图搜索/选中用）
 let sfOffscreenStats = null; // 离屏层级统计：{total, ghost, leash, tasks}，供统计条展示
-let parsedInput = null;      // dumpsys input 解析结果（排障面板用）：{interactive, dispatchEnabled, dispatchFrozen, inputFilterEnabled, focusedDisplayId, focusedApps, focusedWindows, focusRequests, touchStates, inboundQueue, pendingEvent, recentQueue, connections, devices, anr}
+let parsedInput = null;      // dumpsys input 解析结果（排障面板用）：{interactive, dispatchEnabled, dispatchFrozen, inputFilterEnabled, focusedDisplayId, focusedApps, focusedWindows, focusRequests, touchStates, inboundQueue, pendingEvent, recentQueue, commandQueue, connections, devices, anr}
 
 let sfAlignContainers = false; // SF 层级树「以 container 形式展示」开关：true=保留与 containers 树一一对应的容器层级，仅折叠窗口子 surface（InputSink/Dim/wrapper/leash）并去掉 SF 辅助层，使 SF 树 == containers 树
 
@@ -3296,6 +3296,15 @@ function renderInputPanel() {
   else {
     qHtml += '<div class="kv"><span class="kv-v">最近 ' + m.recentQueue.length + ' 条事件（带 age，越久越偏历史）</span></div>';
     m.recentQueue.items.forEach(function (ev, idx) { qHtml += inputEventRowHtml(ev, 'recent', -1, idx); });
+  }
+  qHtml += '</div>';
+  // CommandQueue（命令队列）：格式自适应——本机未输出则提示 OEM 差异；空则提示无待执行命令；非空显示命令条数与明细
+  qHtml += '<div class="kv-group"><span class="kv-label">CommandQueue <span class="q-doc-btn" data-doc="CommandQueue" title="查看 CommandQueue 解释">?</span></span>';
+  if (!m.commandQueue.present) qHtml += '<div class="kv"><span class="kv-v muted">本机未输出此队列（部分 OEM 以 ReplacedKeys 替代，如小米 MIUI）</span></div>';
+  else if (m.commandQueue.empty) qHtml += '<div class="kv"><span class="kv-v">空（无命令待执行）</span></div>';
+  else {
+    qHtml += '<div class="kv"><span class="kv-v warn">待执行命令 ' + m.commandQueue.count + ' 条</span></div>';
+    m.commandQueue.raw.split('\n').slice(1).forEach(function (l) { const t = l.trim(); if (t) qHtml += '<div class="kv"><span class="kv-v">' + esc(t) + '</span></div>'; });
   }
   qHtml += '</div>';
   // Connections（WQ / OQ 归属到各窗口）
@@ -5992,24 +6001,25 @@ function parseInputTargetName(raw) {
   return { kind: 'other', raw: s };
 }
 
-// 抽取队列/段原始块：从匹配 headerRe 的行起，向下收集缩进更深的续行，直到缩进≤头部缩进的下一行
+// 抽取队列/段原始块：按行扫描匹配 headerRe（容忍 LF/CRLF 混用，避免 ^\s* 在 CRLF 下把 mm.index 算到换行符导致整行错位）
 function collectQueueBlock(text, headerRe) {
-  const re = new RegExp(headerRe.source, 'm');
-  const mm = re.exec(text);
-  if (!mm) return '';
-  const lines = text.split('\n');
-  const start = text.slice(0, mm.index).split('\n').length - 1;
-  const headerLine = lines[start];
-  const baseIndent = headerLine.length - headerLine.trimStart().length;
-  let end = start + 1;
-  while (end < lines.length) {
-    const ln = lines[end];
-    if (ln.trim() === '') break;
-    const ind = ln.length - ln.trimStart().length;
-    if (ind <= baseIndent) break;
-    end++;
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    if (headerRe.test(lines[i])) {
+      const headerLine = lines[i];
+      const baseIndent = headerLine.length - headerLine.trimStart().length;
+      let end = i + 1;
+      while (end < lines.length) {
+        const ln = lines[end];
+        if (ln.trim() === '') break;
+        const ind = ln.length - ln.trimStart().length;
+        if (ind <= baseIndent) break;
+        end++;
+      }
+      return lines.slice(i, end).join('\n');
+    }
   }
-  return lines.slice(start, end).join('\n');
+  return '';
 }
 // 在已切分的行数组内，从 startIdx 起收集缩进更深的续行（用于 Connections 内部的 OQ/WQ 原始条目）
 function collectConnBlock(lines, startIdx) {
@@ -6224,9 +6234,15 @@ const INPUT_QUEUE_DOCS = {
     desc: '最近事件的小型环形缓冲（默认约 10~20 条），仅用于事后调试回顾，不参与实时分发。',
     diag: '每条带 age=xxxms 表示距当前已发生多久。可还原最近一次手势轨迹（如本次触摸的 MOVE/UP 序列、焦点切换）。与 IQ/WQ/OQ 不同，它非空是正常的。',
     flow: '（仅调试快照，不影响实时分发）'
+  },
+  CommandQueue: {
+    title: 'CommandQueue（命令队列）',
+    desc: 'InputDispatcher 把"需要延迟到下一次分发循环执行的内部命令"排进此队列——例如 ANR 时派发的事件取消(Cancel)/上报命令、poke user activity、窗口焦点变更通知回调等。它不缓存"输入事件"本身，而是缓存"待办动作"。',
+    diag: '通常恒为 <empty>。非空意味着 Dispatcher 积压了一批待执行的内部命令，常见于 ANR 现场（大量 Cancel/报告命令排队尚未派发）或窗口焦点频繁切换时。结合 WaitQueue 非空一起看，可判断卡点是否在分发循环。',
+    flow: '（Dispatcher 内部待办，非输入事件流）延迟命令 → CommandQueue → 下一轮 dispatchOnce() 执行'
   }
 };
-const INPUT_QUEUE_ORDER = ['IQ', 'WQ', 'OQ', 'RecentQueue'];
+const INPUT_QUEUE_ORDER = ['IQ', 'WQ', 'OQ', 'RecentQueue', 'CommandQueue'];
 
 // 全局 esc 别名（renderInputPanel 内有同名的局部 const esc，这里供顶层函数使用）
 function esc(s) { return escHtml(s); }
@@ -6359,6 +6375,7 @@ function parseInputDump(text) {
     focusedApps: [], focusedWindows: [], focusRequests: [],
     touchStates: '', inboundQueue: { empty: true, count: 0, raw: '', items: [] },
     pendingEvent: '', pendingEventItems: [], recentQueue: { length: 0, raw: '', items: [] },
+    commandQueue: { present: false, empty: true, count: 0, raw: '', items: [] },
     connections: [], devices: { count: 0, list: [] },
     monitors: { displayId: null, global: [], gesture: [] },
     anr: { present: false }, windowDisplays: []
@@ -6412,6 +6429,16 @@ function parseInputDump(text) {
   const rqc = rqFirst.match(/length=(\d+)/);
   model.recentQueue.length = rqc ? parseInt(rqc[1], 10) : 0;
   model.recentQueue.items = parseEventList(rqBlock);
+  // 命令队列（CommandQueue）：InputDispatcher 把"延迟执行的内部命令"排进此队列（如 ANR/Cancel 派发、poke user activity 等），不缓存输入事件本身。
+  // 格式自适应：本机未输出（如小米 MIUI 以 ReplacedKeys 替代）则 present=false；含 <empty> 表示无待执行命令。
+  const cqBlock = collectQueueBlock(text, /^\s*CommandQueue:/);
+  model.commandQueue.present = (cqBlock !== '');
+  model.commandQueue.raw = cqBlock;
+  const cqFirst = cqBlock.split('\n')[0] || '';
+  if (/<empty>/.test(cqFirst)) { model.commandQueue.empty = true; model.commandQueue.count = 0; }
+  else if (!model.commandQueue.present) { model.commandQueue.empty = true; model.commandQueue.count = 0; }
+  else { const cqm = cqFirst.match(/length=(\d+)/); model.commandQueue.empty = false; model.commandQueue.count = cqm ? parseInt(cqm[1], 10) : 0; }
+  model.commandQueue.items = [];
   // 连接（每个 window 的 InputChannel）：提取 WaitQueue / OutboundQueue 原始块与是否空
   // 结束锚点兼容多 OEM：小米用 MIUIRecentQueue: 收尾，且 Connections: 段位于 RecentQueue: 之后；
   // 三星/原生位于 RecentQueue: 之前。两类都在锚点集合内，并加 EOF 兜底。
