@@ -10,8 +10,9 @@
  *     GET /ping                                  -> { ok:true, port }
  *     GET /devices                               -> { devices:[{serial,state,model,product,transportId}] }
  *     GET /dump?device=<serial>&command=<cmd>    -> 原始 dumpsys 文本（text/plain）
- *   cmd 取值：containers | activities | viewtop | amstack | windowcontainers | surfaceflinger | window | input | display
+ *   cmd 取值：containers | activities | viewtop | amstack | windowcontainers | surfaceflinger | window | input | display | gfxinfo
  *     viewtop 可附加 &target=<包名/类名>：有值时命令变为 `dumpsys activity <component>`（指定某个 Activity），否则为 `dumpsys activity top`（前台）
+ *     gfxinfo 可附加 &target=<包名> 与 &framestats=1：有 target 时命令变为 `dumpsys gfxinfo <pkg> [framestats]`（单包+逐帧 CSV），无 target 时为 `dumpsys gfxinfo`（全进程；此时忽略 framestats，避免被当成包名）
  *   cmd 取值：containers | surfaceflinger | window
  *
  * 运行：先确保本机已装 adb 并在 PATH 中，然后：
@@ -73,7 +74,8 @@ const COMMAND_MAP = {
   surfaceflinger: ['shell', 'dumpsys', 'SurfaceFlinger'],
   window: ['shell', 'dumpsys', 'window', 'windows'],
   input: ['shell', 'dumpsys', 'input'],
-  display: ['shell', 'dumpsys', 'window', 'displays']
+  display: ['shell', 'dumpsys', 'window', 'displays'],
+  gfxinfo: ['shell', 'dumpsys', 'gfxinfo']
 };
 
 function sendJson(res, code, obj) {
@@ -180,9 +182,26 @@ function serveHtml(res) {
       res.end('未找到分析工具 HTML（' + HTML_FILE + '）。请确认 adb-bridge.js 与 index.html 在同一目录。');
       return;
     }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    // 禁止缓存：否则浏览器可能继续用旧版 index.html，导致「代码已修好但页面仍报错」
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+      'Pragma': 'no-cache',
+      'Expires': '0'
+    });
     res.end(data);
   });
+}
+
+// 读取 index.html 里声明的构建号（页面侧同源，不重复实现哈希算法）
+function readBuildStamp() {
+  try {
+    const html = fs.readFileSync(HTML_FILE, 'utf8');
+    const m = html.match(/const BUILD_STAMP\s*=\s*'([^']+)'/);
+    return m ? m[1] : '';
+  } catch (_) {
+    return '';
+  }
 }
 
 // 监听就绪后自动打开浏览器（跨平台）
@@ -220,6 +239,13 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // 返回磁盘上 index.html 的最新构建号：页面启动时与自身构建号比对，
+    // 不一致即说明浏览器缓存了旧代码（页面会显示红条提示强制刷新）
+    if (path === '/version') {
+      sendJson(res, 200, { ok: true, build: readBuildStamp() });
+      return;
+    }
+
     if (path === '/shutdown') {
       sendJson(res, 200, { ok: true, message: 'shutting down' });
       gracefulShutdown();
@@ -241,13 +267,21 @@ const server = http.createServer(async (req, res) => {
       const command = (url.searchParams.get('command') || '').trim();
       const target = (url.searchParams.get('target') || '').trim();
       if (!COMMAND_MAP[command]) {
-        sendText(res, 400, '未知 command：' + command + '（应为 containers|activities|viewtop|amstack|windowcontainers|surfaceflinger|window|input|display）');
+        sendText(res, 400, '未知 command：' + command + '（应为 containers|activities|viewtop|amstack|windowcontainers|surfaceflinger|window|input|display|gfxinfo）');
         return;
       }
       let args = COMMAND_MAP[command].slice();
       if (command === 'viewtop' && target) {
         // 指定 Activity：dumpsys activity <component>（top 关键字替换为 component）
         args = ['shell', 'dumpsys', 'activity'].concat(target.split(/\s+/).filter(Boolean));
+      }
+      if (command === 'gfxinfo') {
+        // 指定包名：dumpsys gfxinfo <pkg> [framestats]
+        // 无包名时绝不能追加 framestats —— 设备会把它当作包名，返回 "No process found for: framestats"
+        if (target) {
+          args = args.concat(target.split(/\s+/).filter(Boolean));
+          if (url.searchParams.get('framestats') === '1') args.push('framestats');
+        }
       }
       if (device) args = ['-s', device].concat(args);
       const r = await runAdb(args, { timeout: DUMP_TIMEOUT });
@@ -272,7 +306,9 @@ const server = http.createServer(async (req, res) => {
 function onReady() {
   const port = server.address().port;
   // 通过 ?adbport= 把真实监听端口告诉页面，即使因端口被占而顺延也能正确连接
-  const url = `http://${HOST}:${port}/?adbport=${port}`;
+  // 通过 ?build= 带上构建号：URL 变化可绕过浏览器对同一 URL 的缓存
+  const build = readBuildStamp() || 'dev';
+  const url = `http://${HOST}:${port}/?adbport=${port}&build=${encodeURIComponent(build)}`;
   console.log(`[adb-bridge] 服务已启动：${url}`);
   startHeartbeatWatcher();
   // 环境变量 ADB_BRIDGE_NO_BROWSER=1 时不自动开浏览器
